@@ -1,0 +1,39 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Senja Penjaga — agent penjaga dompet Solana untuk pengguna Indonesia</title>
+<style>body{font-family:system-ui,sans-serif;background:#1a1025;color:#f5ead9;margin:0;padding:24px}main{max-width:860px;margin:auto}
+h1{margin:.2em 0}.sub{opacity:.85}.card{background:#2a1b3d;border:1px solid #4a3266;border-radius:14px;padding:18px;margin:14px 0}
+label{display:block;font-size:.85em;opacity:.85;margin-top:10px}input{width:100%;padding:10px;border-radius:8px;border:1px solid #4a3266;background:#1a1025;color:#f5ead9;font-size:1em;box-sizing:border-box}
+button{margin-top:14px;background:#f59e0b;color:#1a1025;border:0;padding:12px 20px;border-radius:10px;font-weight:700;cursor:pointer}
+.status{font-size:2em;font-weight:800}.AMAN{color:#4ade80}.WASPADA{color:#fbbf24}.BAHAYA{color:#f87171}.ABSTAIN{color:#c4b5fd}
+.bar{height:10px;background:#4a3266;border-radius:6px;overflow:hidden;margin:3px 0 10px}.bar i{display:block;height:100%;background:#f59e0b}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;border-bottom:1px solid #4a3266;text-align:right}td:first-child,th:first-child{text-align:left}
+.big{font-size:1.3em;font-weight:700}.muted{opacity:.75;font-size:.9em}li{margin:6px 0}.trace{font-family:ui-monospace,monospace;font-size:.85em}</style></head><body><main>
+<h1>🌇 Senja Penjaga</h1>
+<p class="sub">Agent otonom penjaga dompet Solana untuk pengguna Indonesia: ia memanggil tool sendiri (harga <b>rupiah</b> CoinGecko + Solana RPC read-only), mengingat snapshot run sebelumnya, lalu memutuskan <b>AMAN / WASPADA / BAHAYA</b> dengan alasan yang bisa diaudit — atau <b>abstain</b> kalau datanya tidak cukup. Tanpa seed phrase, tanpa signing, tanpa deposit.</p>
+<div class="card">
+<label>Wallet Solana (kosongkan = mode demo, holding contoh dengan harga live)</label>
+<input id="wallet" placeholder="alamat publik wallet">
+<button onclick="go()">▶ Jalankan agent</button>
+</div>
+<div class="card" id="out">Agent sedang bekerja…</div>
+<p class="muted">Data: CoinGecko API (harga IDR + perubahan 24j/7h) · Solana mainnet JSON-RPC (read-only: getBalance, getTokenAccountsByOwner, getSlot). Alat penjaga risiko, bukan saran keuangan. Tidak pernah meminta seed/private key, tidak menandatangani transaksi.</p>
+</main><script>
+const idr=n=>"Rp"+Math.round(n).toLocaleString("id-ID");const price=n=>n<100?"Rp"+n.toLocaleString("id-ID",{maximumFractionDigits:4}):idr(n);
+async function go(){
+ out.textContent="Agent memanggil tool…";
+ const q=wallet.value.trim()?("?wallet="+encodeURIComponent(wallet.value.trim())):"";
+ const d=await(await fetch("/api/run"+q)).json();
+ if(d.error){out.textContent="Error: "+d.error;return}
+ const a=d.assessment;
+ out.innerHTML=`<div class="status ${a.status}">${a.status}</div>
+ <p>${d.demo?"Mode demo (holding contoh, harga live)":"Wallet "+d.address} · slot Solana ${d.slot} · total ter-value <span class="big">${idr(a.totalIdr)}</span>${d.valued.unvaluedAccounts?` · ${d.valued.unvaluedAccounts} akun token tak ter-value (tidak ditebak)`:""}
+ ${a.delta?`<br>Sejak run terakhir: ${a.delta.deltaIdr>=0?"+":"-"}${idr(Math.abs(a.delta.deltaIdr))} (${a.delta.deltaPct.toFixed(1)}%)`:"<br>Run pertama — snapshot ini jadi patokan berikutnya."}</p>
+ <table><tr><th>Token</th><th>Jumlah</th><th>Harga IDR</th><th>Nilai</th><th>Porsi</th><th>24j</th></tr>
+ ${a.holdings.map(h=>`<tr><td>${h.symbol}</td><td>${h.amount}</td><td>${price(h.priceIdr)}</td><td>${idr(h.valueIdr)}</td><td>${h.weightPct.toFixed(1)}%</td><td>${h.change24h.toFixed(2)}%</td></tr>`).join("")}</table>
+ ${a.holdings.map(h=>`<div class="muted">${h.symbol} ${h.weightPct.toFixed(1)}%</div><div class="bar"><i style="width:${Math.min(100,h.weightPct)}%"></i></div>`).join("")}
+ <h3>Rencana aksi agent</h3><ul>${a.actions.map(x=>`<li>${x}</li>`).join("")}</ul>
+ <h3>Audit keputusan (aturan + angka dari tool call)</h3><ul>${a.audit.map(x=>`<li><b>${x.rule}</b>: ${x.evidence} → ${x.conclusion}</li>`).join("")}</ul>
+ <h3>Tool calls</h3><div class="trace">${d.trace.map(t=>`[${t.tool}] ${t.description}`).join("<br>")}</div>`;
+}
+go();
+</script></body></html>
